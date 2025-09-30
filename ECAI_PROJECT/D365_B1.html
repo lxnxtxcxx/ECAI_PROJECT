@@ -1,0 +1,497 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Microsoft D365</title>
+
+  <!-- Azure Speech SDK -->
+  <script src="https://aka.ms/csspeech/jsbrowserpackageraw"></script>
+
+  <style>
+    /* ---------- Base Layout ---------- */
+    body {
+      font-family: Arial, sans-serif;
+      margin: 0;
+      padding: 0;
+      display: flex;
+      height: 100vh;
+      overflow: hidden;
+    }
+
+    /* ---------- Sidebar ---------- */
+    .sidebar {
+      width: 0;
+      background: #2f3e4d;
+      color: #fff;
+      display: flex;
+      flex-direction: column;
+      padding: 0;
+      position: fixed;
+      top: 20px;
+      bottom: 0;
+      left: 0;
+      z-index: 1001;
+      overflow: hidden;
+      transition: width 0.3s ease, padding 0.3s ease;
+    }
+    .sidebar.open {
+      width: 200px;
+      padding: 20px;
+    }
+    .sidebar h2, .sidebar a {
+      opacity: 1;
+      margin-bottom: 10px;
+      transition: opacity 0.3s ease;
+    }
+    .sidebar a {
+      color: #fff;
+      text-decoration: none;
+    }
+
+    /* ---------- Main Content ---------- */
+    .main-content {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      margin-left: 0;
+      transition: margin-left 0.3s ease;
+    }
+    .main-content.shifted {
+      margin-left: 200px;
+    }
+
+    header {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100%;
+  display: flex;
+  align-items: center;
+  padding: 10px;
+  background-color: #f5f5f5;
+  z-index: 1002;
+  border-bottom: 1px solid #ddd;
+}
+
+/* group burger + buttons */
+header .left {
+  display: flex;
+  align-items: center;
+  gap: 12px; /* space between burger and buttons */
+}
+
+header .actions {
+  display: flex;
+  align-items: center;
+  gap: 8px; /* space between buttons */
+}
+
+
+    /* ---------- Header Buttons (Uniform Style like "New") ---------- */
+header .left button {
+  background: #f3f4f6;   /* light gray */
+  color: #333;           /* dark text */
+  border: 1px solid #ddd;
+  padding: 8px 16px;
+  border-radius: 6px;
+  font-size: 14px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background 0.2s ease, transform 0.1s ease, box-shadow 0.2s ease;
+}
+
+header .left button:hover {
+  background: #e5e7eb;   /* darker gray on hover */
+  box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+}
+
+header .left button:active {
+  transform: scale(0.97);
+}
+
+header .left button + button {
+  margin-left: 8px;  /* spacing between buttons */
+}
+
+
+    /* ---------- Burger Icon ---------- */
+    .burger {
+      display: flex;
+      flex-direction: column;
+      width: 25px;
+      height: 18px;
+      justify-content: space-between;
+      cursor: pointer;
+      margin-right: 10px;
+      transition: transform 0.3s ease;
+    }
+    .burger div {
+      height: 3px;
+      background-color: #001f60;
+      border-radius: 2px;
+      transition: all 0.3s ease;
+    }
+    .burger.active div:nth-child(1) {
+      transform: rotate(45deg) translate(5px, 5px);
+    }
+    .burger.active div:nth-child(2) {
+      opacity: 0;
+    }
+    .burger.active div:nth-child(3) {
+      transform: rotate(-45deg) translate(5px, -5px);
+    }
+
+    /* ---------- Main Section ---------- */
+    main {
+      display: flex;
+      flex: 1;
+      padding: 80px 20px 20px;
+      background-color: #f5f5f5;
+      overflow-y: auto;
+    }
+    .column {
+      flex: 1;
+      margin: 0 10px;
+      background: #fff;
+      border: 1px solid #ddd;
+      padding: 20px;
+      box-shadow: 0 0 10px rgba(0,0,0,0.1);
+      position: relative;
+    }
+    .column h2, .column h3 {
+      margin-top: 0;
+    }
+
+    /* ---------- Forms ---------- */
+    .form-row {
+      display: flex;
+      align-items: center;
+      margin-bottom: 12px;
+    }
+    .form-row label {
+      width: 160px;
+      font-weight: bold;
+      margin-right: 10px;
+    }
+    .form-row input, .form-row select, .form-row textarea {
+      flex: 1;
+      padding: 8px 10px;
+      border: none;
+      border-radius: 6px;
+      background: #f5f5f5;
+      font-size: 14px;
+      outline: none;
+      transition: background-color 0.2s ease;
+    }
+    .form-row input:focus, .form-row select:focus, .form-row textarea:focus {
+      background-color: #e9f1ff;
+    }
+    textarea {
+      resize: vertical;
+      min-height: 100px;
+    }
+
+    
+  </style>
+</head>
+<body>
+
+  <!-- Sidebar -->
+  <div class="sidebar" id="sidebar">
+    <h2>Service</h2>
+    <a href="#">Home</a>
+    <a href="#">Recent</a>
+    <a href="#">My Work</a>
+    <a href="#">Dashboards</a>
+    <a href="#">Activities</a>
+    <h2>Customers</h2>
+    <a href="#">Contacts</a>
+    <h2>Service</h2>
+    <a href="#">Cases</a>
+  </div>
+
+  <!-- Main Content -->
+  <div class="main-content" id="mainContent">
+<header>
+  <div class="left">
+    <div class="burger" id="burger" onclick="toggleSidebar()">
+      <div></div><div></div><div></div>
+    </div>
+    <div class="actions">
+      <button id="saveCaseBtn">Save & Close</button>
+      <button>New</button>
+      <button>Resolve Case</button>
+      <button>Assign</button>
+    </div>
+  </div>
+</header>
+    <main>
+      <!-- Case Details Column -->
+      <div class="column">
+        <h2>Case Details</h2>
+        <div class="form-row"><label>ID:</label><input type="text" id="case_id"></div>
+        <div class="form-row"><label>Case Title:</label>
+          <input type="text" id="case_title">
+        </div>
+        <div class="form-row"><label>Description:</label>
+          <textarea id="description"></textarea>
+        </div>
+        <div class="form-row"><label>Case Origin:</label>
+          <select id="case_origin">
+            <option>Phones</option>
+            <option>Chat</option>
+            <option>Email</option>
+          </select>
+        </div>
+        <div class="form-row"><label>Hotline Origin:</label>
+          <select id="hotline_origin">
+            <option>Phones</option>
+            <option>Chat</option>
+          </select>
+        </div>
+        <div class="form-row"><label>Status:</label><input type="text" id="status"></div>
+        <div class="form-row">
+        <label>SubStatus:</label>
+        <select id="sub_status">
+          <option value="In Process">In Process</option>
+          <option value="Waiting for Customer">Waiting for Customer</option>
+          <option value="Resolved">Resolved</option>
+          <option value="Endorsed">Endorsed</option>
+        </select>
+      </div>
+        <div class="form-row"><label>Created On:</label><input type="text" id="created_on"></div>
+        <div class="form-row"><label>Resolution Date:</label><input type="text" id="resolution_date"></div>
+        <div class="form-row"><label>Owner:</label><input type="text" id="owner"></div>
+      </div>
+
+      <!-- Case Summary Column -->
+      <div class="column">
+        <h3>Case Summary</h3>
+        <div class="form-row" id="first_name"><label>First Name:</label><input type="text"></div>
+        <div class="form-row" id="last_name"><label>Last Name:</label><input type="text"></div>
+        <div class="form-row" id="phone_number"><label>Phone Number:</label><input type="text"></div>
+        <div class="form-row" id="email_address"><label>Email Address:</label><input type="text"></div>
+        <div class="form-row" id="country"><label>Country:</label><input type="text"></div>
+        <div class="form-row" id="product"><label>Product S/N:</label><input type="text"></div>
+        <div class="form-row" id="service_sn"><label>Service Serial Number:</label><input type="text"></div>
+        <div class="form-row" id="license"><label>License Type:</label>
+          <select id="license_type">
+            <option>Standard</option>
+            <option>Premium</option>
+            <option>Enterprise</option>
+          </select>
+        </div>
+        <div class="form-row" id="customer_type"><label>Customer Type:</label>
+          <select>
+            <option>Renewal/Upgrade</option>
+            <option>New</option>
+            <option>Existing</option>
+          </select>
+        </div>
+        <div class="form-row" id="support_type"><label>Support Type:</label>
+          <select>
+            <option>Standard</option>
+            <option>Basic Service</option>
+            <option>IT Help Desk</option>
+          </select>
+        </div>
+        <div class="form-row" id="service_type"><label>Service Type:</label>
+          <select>
+            <option>TS</option>
+            <option>CS</option>
+            <option>POP</option>
+          </select>
+        </div>
+      </div>
+    </main>
+  </div>
+
+<script>
+function toggleSidebar() {
+  document.getElementById("sidebar").classList.toggle("open");
+  document.getElementById("mainContent").classList.toggle("shifted");
+  document.getElementById("burger").classList.toggle("active");
+}
+
+const params = new URLSearchParams(window.location.search);
+let customerId = params.get("customerId"); 
+const caseId = params.get("caseId");
+const caseNumber = params.get("caseNumber");
+
+// ✅ If caseNumber exists (from entitlement card flow), prefill immediately
+if (caseNumber) {
+  document.getElementById("case_id").value = caseNumber;
+}
+
+// ✅ If caseId is provided, load case details
+if (caseId) {
+  fetch(`http://localhost:5000/cases/${caseId}`)
+    .then(res => res.json())
+    .then(data => {
+      if (data) {
+        // capture real customerId from case
+        if (data.customer_id) {
+          customerId = data.customer_id;
+        }
+
+        document.getElementById("case_id").value = data.case_number || "-";
+        document.getElementById("case_title").value = data.case_title || "";
+        document.getElementById("description").value = data.description || "";
+        document.getElementById("case_origin").value = data.case_origin || "Phones";
+        document.getElementById("hotline_origin").value = data.hotline_origin || "Phones";
+        document.getElementById("status").value = data.status || "Open";
+        document.getElementById("sub_status").value = data.sub_status || "New";
+        document.getElementById("created_on").value = data.created_on ? new Date(data.created_on).toLocaleString() : "";
+        document.getElementById("resolution_date").value = data.resolution_date ? new Date(data.resolution_date).toLocaleString() : "";
+        document.getElementById("owner").value = data.owner || "";
+
+        // Also load customer details
+        if (data.customer_id) {
+          fetch(`http://localhost:5000/getCustomerById/${data.customer_id}`)
+            .then(res => res.json())
+            .then(cust => {
+              if (cust) {
+                document.querySelector("#first_name input").value = cust.first_name || "";
+                document.querySelector("#last_name input").value = cust.last_name || "";
+                document.querySelector("#phone_number input").value = cust.phone_number || "";
+                document.querySelector("#email_address input").value = cust.email_address || "";
+                document.querySelector("#country input").value = cust.country || "";
+                document.querySelector("#product input").value = cust.product || "";
+                document.querySelector("#service_sn input").value = cust.service_serial_number || "";
+                document.querySelector("#license_type").value = cust.license_type || "Standard";
+                document.querySelector("#customer_type select").value = cust.customer_type || "New";
+                document.querySelector("#support_type select").value = cust.support_type || "Standard";
+                document.querySelector("#service_type select").value = cust.service_type || "TS";
+              }
+            });
+        }
+      }
+    })
+    .catch(err => console.error("Error fetching case:", err));
+}
+
+    // ✅ If only customerId is provided (new case flow), autofill customer info
+if (!caseId && customerId) {
+  fetch(`http://localhost:5000/getCustomerById/${customerId}`)
+    .then(res => res.json())
+    .then(data => {
+      if (data) {
+        document.querySelector("#first_name input").value = data.first_name || "";
+        document.querySelector("#last_name input").value = data.last_name || "";
+        document.querySelector("#phone_number input").value = data.phone_number || "";
+        document.querySelector("#email_address input").value = data.email_address || "";
+        document.querySelector("#country input").value = data.country || "";
+        document.querySelector("#product input").value = data.product || "";
+        document.querySelector("#service_sn input").value = data.service_serial_number || "";
+        document.querySelector("#license_type").value = data.license_type || "Standard";
+        document.querySelector("#customer_type select").value = data.customer_type || "New";
+        document.querySelector("#support_type select").value = data.support_type || "Standard";
+        document.querySelector("#service_type select").value = data.service_type || "TS";
+
+        // ✅ Prefill Description template with customer details
+        const descBox = document.getElementById("description");
+        if (descBox && !descBox.value.trim()) {
+          descBox.value = `
+TID -
+
+PROBLEM_DESCRIPTION
+-
+
+ERROR_MESSAGE
+- N/A
+
+ROOT_CAUSE
+- N/A
+
+TROUBLESHOOTING_STEPS
+- Entitlement Checking 
+- SN: ${data.service_serial_number || ""}
+- Name: ${data.first_name || ""} ${data.last_name || ""}
+- Email Address: ${data.email_address || ""}
+
+SOLUTION_THAT_WORKED
+-`.trim();
+        }
+      }
+    })
+    .catch(err => console.error("Error fetching customer:", err));
+}
+
+
+document.getElementById("saveCaseBtn").addEventListener("click", () => {
+  if (!customerId && !caseId) {
+    alert("Missing customerId or caseId in URL. Cannot save case.");
+    return;
+  }
+
+  if (!customerId) {
+    alert("No customerId found. Cannot save case.");
+    return;
+  }
+
+  let caseData = {
+  customer_id: String(customerId),
+  case_number: document.getElementById("case_id").value.trim(),
+  case_title: document.getElementById("case_title").value.trim(),
+  description: document.getElementById("description").value.trim(),
+  case_origin: document.getElementById("case_origin").value,
+  hotline_origin: document.getElementById("hotline_origin")?.value || "",
+  status: document.getElementById("status")?.value || "Open",
+  sub_status: document.getElementById("sub_status")?.value || "New",
+  resolution_date: null,
+  owner: document.getElementById("owner")?.value || "",
+};
+
+// ✅ Only set created_on if this is a NEW case
+if (!caseId) {
+  caseData.created_on = new Date().toISOString();
+}
+
+  let url, method;
+  if (caseId) {
+    // ✅ update existing
+    url = `http://localhost:5000/updateCase/${caseId}`;
+    method = "PUT";
+  } else {
+    // ✅ create new
+    url = "http://localhost:5000/createCase";
+    method = "POST";
+  }
+
+  fetch(url, {
+    method,
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(caseData),
+  })
+    .then(res => res.json())
+    .then(result => {
+      if (result.inserted_id || result.matched_count) {
+        alert("Case saved successfully!");
+        window.location.href = "D365_A1.html";
+      } else {
+        alert("Error saving case: " + JSON.stringify(result));
+      }
+    })
+    .catch(err => {
+      console.error("Error saving case:", err);
+      alert("Error saving case. Check console.");
+    });
+});
+
+document.getElementById("sub_status").addEventListener("change", function () {
+  const subStatus = this.value;
+  const statusEl = document.getElementById("status");
+
+  if (subStatus === "In Process" || subStatus === "Waiting for Customer") {
+    statusEl.value = "Open";
+  } else if (subStatus === "Resolved" || subStatus === "Endorsed") {
+    statusEl.value = "Closed";
+  }
+
+  
+});
+
+</script>
+</body>
+</html>

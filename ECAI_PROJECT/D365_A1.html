@@ -1,0 +1,832 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Microsoft D365</title>
+
+  <!-- Azure Speech SDK -->
+  <script src="https://aka.ms/csspeech/jsbrowserpackageraw"></script>
+
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      margin: 20px;
+      background: #f9f9f9;
+    }
+
+    /* ====== Header + Create Case Button ====== */
+    .header {
+      display: flex;
+      justify-content: flex-end;
+      margin-bottom: 15px;
+    }
+    .btn-create {
+      background: #0078d7;
+      color: #fff;
+      border: none;
+      padding: 10px 18px;
+      border-radius: 6px;
+      font-size: 14px;
+      cursor: pointer;
+      transition: background 0.3s ease;
+      text-decoration: none;
+      display: inline-block;
+    }
+    .btn-create:hover {
+      background: #005fa3;
+    }
+
+    /* ====== Cases Table ====== */
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      background: #fff;
+      box-shadow: 0 2px 5px rgba(0,0,0,0.1);
+    }
+    th, td {
+      padding: 12px 15px;
+      text-align: left;
+      border-bottom: 1px solid #ddd;
+    }
+    th {
+      background: #f1f1f1;
+    }
+    .empty {
+      text-align: center;
+      padding: 30px;
+      color: #666;
+    }
+
+    /* ---------- Chat Popup Icon ---------- */
+    .chat-popup-icon {
+      position: fixed;
+      bottom: 20px;
+      right: 30px;
+      width: 60px;
+      height: 60px;
+      background: url("img-a.png") no-repeat center center;
+      background-size: cover;
+      border-radius: 12px;
+      cursor: pointer;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+      z-index: 1000;
+      transition: all 0.3s ease;
+    }
+    .chat-popup-icon:hover {
+      transform: scale(1.1);
+      box-shadow: 0 6px 16px rgba(0,0,0,0.2);
+    }
+
+    /* ---------- Chat Box ---------- */
+    .chat-box {
+      display: flex;
+      position: fixed;
+      bottom: 90px;
+      right: 30px;
+      width: 320px;
+      height: 440px; /* default */
+      border-radius: 15px;
+      box-shadow: 0 8px 20px rgba(0,0,0,0.25);
+      background: #fff;
+      flex-direction: column;
+      z-index: 1000;
+      overflow: hidden;
+      opacity: 0;
+      transform: translateY(30px);
+      pointer-events: none;
+      transition: opacity 0.3s ease, transform 0.3s ease, height 0.3s ease;
+    }
+    .chat-box.show {
+      opacity: 1;
+      transform: translateY(0);
+      pointer-events: auto;
+    }
+
+    .chat-header {
+      background: #001f60;
+      color: white;
+      padding: 12px 15px;
+      font-weight: bold;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-shrink: 0;
+    }
+    .chat-header .close-btn {
+      cursor: pointer;
+      font-size: 20px;
+    }
+
+    .autofill-container {
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+      padding: 15px;
+      flex: 1;
+      overflow-y: auto;
+      margin-bottom: 10px;
+    }
+    .field-group {
+      display: flex;
+      flex-direction: column;
+    }
+    .field-label {
+      font-weight: bold;
+      color: #001f60;
+      margin-bottom: 6px;
+      font-size: 14px;
+    }
+    .autofill-box {
+      padding: 12px;
+      border: 1px solid #ddd;
+      border-radius: 8px;
+      background: #f7f9fc;
+      font-size: 14px;
+      min-height: 30px;
+      display: flex;
+      align-items: center;
+      text-align: center;
+    }
+    .autofill-box strong {
+      display: block;
+      margin-bottom: 20px;
+      font-size: 14px;
+      color: #001f60;
+    }
+
+    /* ---------- Mic Button ---------- */
+    .mic-btn {
+      position: absolute;
+      bottom: 20px;
+      left: 50%;
+      transform: translateX(-50%);
+      background-color: #001f60;
+      border: none;
+      border-radius: 50%;
+      width: 70px;
+      height: 70px;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      cursor: pointer;
+      box-shadow:
+        0 4px 12px rgba(0,0,0,0.25),
+        inset 0 2px 4px rgba(0,0,0,0.2);
+      transition:
+        transform 0.2s ease,
+        background-color 0.2s ease,
+        box-shadow 0.2s ease;
+    }
+    .mic-btn:hover {
+      transform: translateX(-50%) scale(1.15);
+      background-color: #003399;
+      box-shadow:
+        0 6px 16px rgba(0,0,0,0.3),
+        inset 0 2px 4px rgba(0,0,0,0.25);
+    }
+    .mic-btn img {
+      width: 40px;
+      height: 60px;
+      pointer-events: none;
+    }
+    .mic-btn.listening {
+      animation: pulse 1s infinite;
+    }
+    @keyframes pulse {
+      0% {
+        box-shadow: 0 0 0 0 rgba(0,63,255,0.6),
+                    inset 0 2px 4px rgba(0,0,0,0.2);
+      }
+      50% {
+        box-shadow: 0 0 0 15px rgba(0,63,255,0.2),
+                    inset 0 2px 4px rgba(0,0,0,0.2);
+      }
+      100% {
+        box-shadow: 0 0 0 0 rgba(0,63,255,0.6),
+                    inset 0 2px 4px rgba(0,0,0,0.2);
+      }
+    }
+
+    /* ✅ Entitlement Card */
+    .entitlement-card {
+  background: #fff;
+  border-radius: 10px;
+  padding: 16px;
+  box-shadow: 0 2px 6px rgba(0,0,0,0.08);
+  font-family: Arial, sans-serif;
+  font-size: 13px;
+  color: #333;
+}
+
+.card-header {
+  border-bottom: 1px solid #eee;
+  margin-bottom: 12px;
+  padding-bottom: 8px;
+}
+
+.card-header h3 {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 600;
+  color: #000000;
+}
+
+.card-header .subtitle {
+  font-size: 15px;
+  color: #000000;
+  margin-top: 2px;
+}
+
+.card-body .row {
+  display: flex;
+  justify-content: space-between;
+  margin: 10px 0;
+}
+
+.label {
+  font-weight: 600;
+  color: #444;
+}
+
+.value {
+  text-align: right;
+  color: #111;
+  font-weight: bold;
+}
+.card-footer {
+  display: flex;
+  justify-content: flex-end; /* pushes button to right */
+  margin-top: 10px;
+}
+
+.entitlement-card.no-account {
+  margin-top: 80px;  /* adjust px as you like */
+  text-align: center;
+}
+.btn-create {
+  background: #0078d7;
+  color: #fff;
+  padding: 8px 16px;
+  border-radius: 6px;
+  text-decoration: none;
+  font-size: 14px;
+  font-weight: bold;
+  transition: background 0.2s ease;
+}
+.btn-create:hover {
+  background: #005a9e;
+}
+.chat-box {
+  max-height: 80vh;
+  overflow-y: auto;
+}
+
+.open-cases {
+  margin-top: 15px;
+  padding: 10px;
+  border-top: 1px solid #ddd;
+}
+
+.open-cases h4 {
+  font-size: 14px;
+  font-weight: 600;
+  margin: 0 0 6px;
+  color: #333;
+}
+
+.open-cases ul {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+
+.open-cases li {
+  font-size: 13px;
+  margin-bottom: 4px;
+  line-height: 1.4;
+}
+
+.open-cases a {
+  color: #0078d7;
+  text-decoration: none;
+  font-weight: 600;
+}
+
+.open-cases a:hover {
+  text-decoration: underline;
+}
+
+.btn-retry {
+  background-color: #f3f4f6; /* light gray */
+  color: #111827;           /* dark text */
+  border: 1px solid #d1d5db;
+  padding: 8px 14px;
+  border-radius: 8px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.btn-retry:hover {
+  background-color: #e5e7eb;
+  border-color: #9ca3af;
+}
+
+.card-footer.actions {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px; /* space between items */
+  margin-top: 12px;
+}
+
+.or-separator {
+  font-size: 14px;
+  font-weight: 500;
+  color: #6b7280; /* gray-500 */
+}
+
+.no-account {
+  text-align: center;
+  font-size: 14px;
+  color: #333;
+  margin: 20px auto;
+}
+
+.no-account p {
+  margin-bottom: 25px;
+  line-height: 1.4;
+  margin-top: 100px;
+}
+
+.no-account .identifier {
+  display: inline-block;
+  background: #f1f5ff;   /* light blue pill bg */
+  color: #1a56db;        /* blue text */
+  font-weight: 600;
+  padding: 4px 10px;
+  border-radius: 6px;
+  font-size: 13px;
+}
+
+.btn-actions {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+
+.btn-retry, .btn-create {
+  border: none;
+  padding: 6px 12px;
+  border-radius: 6px;
+  cursor: pointer;
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.btn-retry {
+  background: #f3f4f6;
+  color: #333;
+}
+
+.btn-create {
+  background: #1a56db;
+  color: #fff;
+}
+
+
+
+
+  </style>
+</head>
+<body>
+
+  <!-- Header with Create Case Button -->
+  <div class="header">
+    <a href="D365_B1.html" class="btn-create">+ Create New Case</a>
+  </div>
+
+  <!-- Table -->
+  <table>
+    <thead>
+      <tr>
+        <th>Case Number</th>
+        <th>Case Title</th>
+        <th>Created By</th>
+        <th>Case Origin</th>
+        <th>Sub Status Global</th>
+        <th>Created On</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td class="empty" colspan="6">No active cases found.</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <!-- Chat popup icon -->
+  <div class="chat-popup-icon" id="chatIcon" onclick="openChat()"></div>
+
+  <!-- Chat Box -->
+  <div class="chat-box" id="chatBox">
+    <div class="chat-header">
+      Entitlement Checker [AI]
+      <span class="close-btn" id="chatClose">×</span>
+    </div>
+
+    <div class="autofill-container" id="autofillContainer">
+      <div class="field-group">
+        <div class="field-label">Email:</div>
+        <div class="autofill-box" id="emailBox"></div>
+      </div>
+      <div class="field-group">
+        <div class="field-label">Serial Number:</div>
+        <div class="autofill-box" id="serialNumberBox"></div>
+      </div>
+    </div>
+
+    <button id="micBtn" class="mic-btn" onclick="toggleListening()">
+      <img src="img-b.png" alt="Mic" />
+    </button>
+  </div>
+
+<script>
+  let speechRecognizer;
+  let listening = false;
+  const API_BASE = 'http://127.0.0.1:5000';
+  const USE_DYNAMIC = true;
+
+  // helper to get autofill container (always query fresh)
+  function getAutofill() {
+    return document.querySelector('.autofill-container');
+  }
+
+  // initial template used inside the popup (email + serial inputs)
+  function resetAutofillTemplate() {
+    const el = getAutofill();
+    if (!el) return;
+    el.innerHTML = `
+      <div class="field-group">
+        <div class="field-label">Email:</div>
+        <div class="autofill-box" id="emailBox"></div>
+      </div>
+      <div class="field-group">
+        <div class="field-label">Serial Number:</div>
+        <div class="autofill-box" id="serialNumberBox"></div>
+      </div>
+    `;
+  }
+
+  function openChat() {
+    const chatBox = document.getElementById("chatBox");
+    const chatIcon = document.getElementById("chatIcon");
+    chatBox.classList.add("show");
+    chatIcon.style.display = "none";
+  }
+
+  function closeChat() {
+    const chatBox = document.getElementById("chatBox");
+    const chatIcon = document.getElementById("chatIcon");
+    chatBox.classList.remove("show");
+    chatIcon.style.display = "block";
+    stopListening();
+  }
+
+  document.addEventListener('click', function(event) {
+    const chatBox = document.getElementById('chatBox');
+    const chatIcon = document.getElementById('chatIcon');
+    if (chatBox.classList.contains('show') && !chatBox.contains(event.target) && event.target !== chatIcon) {
+      closeChat();
+    }
+  });
+
+  async function toggleListening() {
+    const micBtn = document.getElementById("micBtn");
+    if (!listening) {
+      await startListening();
+      micBtn.classList.add("listening");
+    } else {
+      stopListening();
+      micBtn.classList.remove("listening");
+    }
+  }
+
+  function stopListening() {
+    if (speechRecognizer && listening) {
+      speechRecognizer.stopContinuousRecognitionAsync(() => {
+        listening = false;
+        const micBtn = document.getElementById("micBtn");
+        if (micBtn) {
+          micBtn.classList.remove("listening");
+          micBtn.style.backgroundColor = "#001f60";
+        }
+      }, err => console.error(err));
+    }
+  }
+
+  async function startListening() {
+    // ensure base template present
+    resetAutofillTemplate();
+
+    const emailBoxEl = document.getElementById("emailBox");
+    const serialBoxEl = document.getElementById("serialNumberBox");
+    if (emailBoxEl) emailBoxEl.textContent = "";
+    if (serialBoxEl) serialBoxEl.textContent = "";
+
+    // If recognizer not created yet, create and wire events
+    if (!speechRecognizer) {
+      try {
+        const speechConfig = SpeechSDK.SpeechConfig.fromSubscription(
+          "FOzPwQazNlz0s9Hyk6OHtFfcKqQ1999eP0H1Bbn5VWMqLoceUqPKJQQJ99BIACYeBjFXJ3w3AAAYACOGAH8M",
+          "eastus"
+        );
+        speechConfig.speechRecognitionLanguage = "en-US";
+        const audioConfig = SpeechSDK.AudioConfig.fromDefaultMicrophoneInput();
+        speechRecognizer = new SpeechSDK.SpeechRecognizer(speechConfig, audioConfig);
+
+        speechRecognizer.canceled = (s, e) => {
+          console.log("speech canceled", e);
+          stopListening();
+        };
+        speechRecognizer.sessionStopped = (s, e) => {
+          console.log("session stopped", e);
+          stopListening();
+        };
+
+        // recognized handler
+        speechRecognizer.recognized = (s, e) => {
+          try {
+            if (e.result.reason === SpeechSDK.ResultReason.RecognizedSpeech) {
+              let text = e.result.text.trim();
+              text = text.replace(/[.,!?]$/, "");
+
+              const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/i;
+              const serialPattern = /^[A-Za-z]{4}\d{16}$/;
+
+              if (emailPattern.test(text)) {
+                const emailBox = document.getElementById("emailBox");
+                if (emailBox) emailBox.textContent = text;
+                checkCustomer(text, "");
+              } else if (serialPattern.test(text.replace(/\s+/g, ""))) {
+                let rawSerial = text.replace(/\s+/g, "");
+                let prefix = rawSerial.slice(0, 4).toUpperCase();
+                let digits = rawSerial.slice(4);
+                let formatted = prefix + "-" + digits.match(/.{1,4}/g).join("-");
+                const serialBox = document.getElementById("serialNumberBox");
+                if (serialBox) serialBox.textContent = formatted;
+                checkCustomer("", formatted);
+              }
+            }
+          } catch (ex) {
+            console.error("recognized handler error", ex);
+          }
+        };
+
+      } catch (err) {
+        console.error("Error initializing Speech SDK:", err);
+        alert("⚠️ Failed to initialize speech recognizer.");
+        return;
+      }
+    }
+
+    if (listening) return; // already listening
+
+    try {
+      listening = true;
+      const micBtn = document.getElementById("micBtn");
+      if (micBtn) {
+        micBtn.style.backgroundColor = "#003399";
+        micBtn.classList.add("listening");
+      }
+      speechRecognizer.startContinuousRecognitionAsync();
+    } catch (err) {
+      console.error("startListening error:", err);
+      listening = false;
+    }
+  }
+
+  // ✅ Call backend to verify customer
+async function checkCustomer(email, serial) {
+  try {
+    const res = await fetch(`${API_BASE}/getCustomer`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ email, sNumber: serial })
+    });
+
+    if (!res.ok) throw new Error("Server error");
+
+    const data = await res.json();
+    const autofill = getAutofill();
+    if (!autofill) {
+      console.warn("autofill container not found");
+      return;
+    }
+
+    if (data && data._id) {
+  // ✅ fetch open cases for this customer
+  let openCasesHtml = "";
+  try {
+    const openCases = await fetch(`${API_BASE}/getCasesByCustomer/${data._id}`)
+      .then(res => res.json())
+      .then(cases => Array.isArray(cases) ? cases.filter(c => c.status === "Open") : []);
+
+    if (openCases.length > 0) {
+      openCasesHtml = `
+        <div class="open-cases">
+          <h4>Open Cases</h4>
+          <ul>
+            ${openCases.map(c => `
+              <li>
+                <a href="D365_B1.html?caseId=${c._id}" style="color:#0078d7; text-decoration:none;">
+                  ${escapeHtml(c.case_number || "NoCase#")}
+                </a> - ${escapeHtml(c.case_title || "Untitled")}
+              </li>
+            `).join("")}
+          </ul>
+        </div>
+      `;
+    }
+  } catch (err) {
+    console.error("Error fetching open cases:", err);
+  }
+
+  // ✅ Account found → show entitlement card with open cases
+  autofill.innerHTML = `
+    <div class="entitlement-card">
+      <div class="card-header">
+        <h3>${escapeHtml(data.first_name)} ${escapeHtml(data.last_name)}</h3>
+        <p class="subtitle">${escapeHtml(data.email_address)}</p>
+      </div>
+      <div class="card-body">
+        <div class="row"><span class="label">Serial No.</span><span class="value">${escapeHtml(data.service_serial_number || "")}</span></div>
+        <div class="row"><span class="label">Product Name</span><span class="value">${escapeHtml(data.product || "")}</span></div>
+        <div class="row"><span class="label">License</span><span class="value">${escapeHtml(data.license_type || "")}</span></div>
+        <div class="row"><span class="label">Country</span><span class="value">${escapeHtml(data.country || "")}</span></div>
+        <div class="row"><span class="label">Customer Type</span><span class="value">${escapeHtml(data.customer_type || "")}</span></div>
+        <div class="row"><span class="label">Service Type</span><span class="value">${escapeHtml(data.service_type || "")}</span></div>
+      </div>
+      <div class="card-footer">
+        <button id="createCaseBtn" class="btn-create">+ Create Case</button>
+      </div>
+      ${openCasesHtml} <!-- 👈 separate from footer -->
+    </div>
+  `;
+
+  // ✅ attach listener to create button
+  const createBtn = document.getElementById("createCaseBtn");
+  if (createBtn) {
+    createBtn.addEventListener("click", () => createCaseForCustomer(data._id));
+  }
+
+} else {
+  // ❌ No account found → show retry + create blank case
+const identifier = email || serial;
+
+autofill.innerHTML = `
+  <div class="no-account">
+    <p>No account found for <span class="identifier">${identifier}</span>.</p>
+    <div class="btn-actions">
+      <button class="btn-retry" onclick="retrySearch()">↻ Retry</button>
+      <span>or</span>
+      <button class="btn-create" onclick="window.location.href='D365_B1.html'">+ Create Case</button>
+    </div>
+  </div>
+`;
+
+
+
+  // attach listeners
+  const retryBtn = document.getElementById("retryBtn");
+  if (retryBtn) retryBtn.addEventListener("click", retrySearch);
+
+  const blankBtn = document.getElementById("blankCaseBtn");
+  if (blankBtn) blankBtn.addEventListener("click", createBlankCase);
+}
+    // hide mic button (we'll show it again on retry)
+    const micBtn = document.getElementById("micBtn");
+    if (micBtn) micBtn.style.display = "none";
+
+    // ✅ Popup resize logic
+    const chatBox = document.getElementById("chatBox");
+    setTimeout(() => {
+      if (!chatBox || !autofill) return;
+      chatBox.style.height = "440px"; // always reset baseline
+      const newHeight = autofill.scrollHeight + 120;
+      if (newHeight > 440 && data && data._id) {
+        chatBox.style.height = newHeight + "px"; // only grow if account found
+      }
+    }, 80);
+
+  } catch (err) {
+    console.error("Check customer error:", err);
+    alert("⚠️ Server error. Please try again.");
+  }
+}
+
+
+  // Helper: safe text output
+  function escapeHtml(s) {
+    if (!s && s !== 0) return "";
+    return String(s)
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;")
+      .replace(/'/g, "&#039;");
+  }
+
+  // ✅ New case creation flow (generate a number then redirect)
+  async function createCaseForCustomer(customerId) {
+    try {
+      const res = await fetch(`${API_BASE}/generateCaseNumber`);
+      if (!res.ok) throw new Error("Failed to generate case number");
+
+      const { case_number } = await res.json();
+      // redirect to B1 with both customerId & caseNumber
+      window.location.href = `D365_B1.html?customerId=${customerId}&caseNumber=${encodeURIComponent(case_number)}`;
+    } catch (err) {
+      console.error("Error generating case number:", err);
+      alert("⚠️ Could not generate case number. Please try again.");
+    }
+  }
+
+  // ✅ Retry → clears input, resets entitlement card, restores popup and restarts mic
+function retrySearch(event) {
+  if (event) event.stopPropagation(); // 🔹 prevent global click handler from closing the box
+
+  resetAutofillTemplate();
+
+  const micBtn = document.getElementById("micBtn");
+  if (micBtn) {
+    micBtn.style.display = "block";
+    micBtn.style.backgroundColor = "#001f60";
+    micBtn.classList.remove("listening");
+  }
+
+  // 🔹 Reset popup height right away
+  const chatBox = document.getElementById("chatBox");
+  if (chatBox) chatBox.style.height = "440px";
+
+  openChat();
+  setTimeout(() => startListening(), 120);
+}
+
+// ✅ Create blank case → go to case page with no customerId
+function createBlankCase(event) {
+  if (event) event.stopPropagation(); // 🔹 prevent closing popup
+  window.location.href = "D365_B1.html";
+}
+
+
+  // Expose functions to window to be safe for inline calls (if any)
+  window.retrySearch = retrySearch;
+  window.createBlankCase = createBlankCase;
+  window.createCaseForCustomer = createCaseForCustomer;
+  window.openChat = openChat;
+  window.closeChat = closeChat;
+
+  // ✅ Load cases into tray
+  function loadCases() {
+    fetch(`${API_BASE}/getCases`)
+      .then(res => res.json())
+      .then(cases => {
+        const tbody = document.querySelector("table tbody");
+        tbody.innerHTML = "";
+
+        if (!Array.isArray(cases) || !cases.length) {
+          tbody.innerHTML = `<tr><td class="empty" colspan="6">No active cases found.</td></tr>`;
+          return;
+        }
+
+        cases.forEach(c => {
+          const row = document.createElement("tr");
+          row.innerHTML = `
+            <td><a href="D365_B1.html?caseId=${c._id}" style="color:#0078d7; text-decoration:none;">${c.case_number || "-"}</a></td>
+            <td>${c.case_title || "-"}</td>
+            <td>${c.owner || "-"}</td>
+            <td>${c.case_origin || "-"}</td>
+            <td>${c.sub_status || "-"}</td>
+            <td>${c.created_on ? new Date(c.created_on).toLocaleString() : "-"}</td>
+          `;
+          tbody.appendChild(row);
+        });
+      })
+      .catch(err => {
+        console.error("Error loading cases:", err);
+        const tbody = document.querySelector("table tbody");
+        tbody.innerHTML = `<tr><td class="empty" colspan="6">⚠️ Failed to load cases.</td></tr>`;
+      });
+  }
+
+  // Ensure template present and load cases on DOM ready
+  document.addEventListener("DOMContentLoaded", () => {
+    resetAutofillTemplate();
+    loadCases();
+  });
+</script>
+</body>
+</html>
